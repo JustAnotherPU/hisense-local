@@ -40,12 +40,14 @@ def load_offsets(path):
 
 
 def pick_offsets(path, model):
-    """The calibration result, or the built-in readings for a tested model when none exists."""
+    """The calibration result, or the built-in readings for a tested model when none exists.
+    Readings no calibration step looks for always come from the built-in profile."""
     offsets = load_offsets(path)
-    if not offsets and model in catalog.PROFILES:
+    profile = {k: v for k, v in catalog.PROFILES.get(model, {}).items() if wire.valid_spec(v)}
+    if not offsets and profile:
         log.info("no calibration yet: using the built-in %s readings", model)
-        offsets = {k: v for k, v in catalog.PROFILES[model].items() if wire.valid_spec(v)}
-    return offsets
+        return profile
+    return {**{k: v for k, v in profile.items() if k in catalog.UNCALIBRATED}, **offsets}
 
 
 def open_learner(path, share, offsets):

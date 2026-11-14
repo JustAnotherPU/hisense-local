@@ -168,7 +168,7 @@ class Learner:
     def __init__(self, candidates, clock=None):
         self.minutes = [i for i in candidates.get("minutes_left", ()) if type(i) is int and i >= 0]
         self.states = [s for s in candidates.get("machine_status", ())
-                       if isinstance(s, dict) and wire.valid_spec(s) and "running" in s["map"].values()]
+                       if isinstance(s, dict) and "map" in s and wire.valid_spec(s) and "running" in s["map"].values()]
         self.clock = None if self.minutes else clock  # a time-left byte already settled
         self.ticks, self.prev = {}, None
 

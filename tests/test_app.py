@@ -53,7 +53,10 @@ class PickOffsetsTest(unittest.TestCase):
             self.assertEqual(app.pick_offsets(path, "other"), {})
             with open(path, "w") as fh:
                 json.dump({"offsets": {"temperature": 7}}, fh)
-            self.assertEqual(app.pick_offsets(path, "WF5I1045BWQ"), {"temperature": 7})
+            got = app.pick_offsets(path, "WF5I1045BWQ")  # a calibration wins, except where it never looks
+            self.assertEqual(set(got), {"temperature", "cycle_energy", "cycle_water"})
+            self.assertEqual(got["temperature"], 7)
+            self.assertEqual(app.pick_offsets(path, "other"), {"temperature": 7})
 
 
 class OpenLearnerTest(unittest.TestCase):

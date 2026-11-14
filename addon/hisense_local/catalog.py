@@ -101,8 +101,12 @@ SENSOR_NAMES = {  # field -> (name, unit)
     "phase": ("Phase", None),
     "door": ("Door", None),
     "error_code": ("Error code", None),
+    "cycle_energy": ("Cycle energy", "kWh"),
+    "cycle_water": ("Cycle water", "L"),
 }
 STATUS_OFFSETS = {}
+# Read from the profile even after a calibration, which never looks for them.
+UNCALIBRATED = ("cycle_energy", "cycle_water")
 
 # Known durations (minutes) used by calibration to find the minutes-left byte.
 KNOWN_DURATIONS = {9: 239, 11: 15, 14: 12, 4: 19, 10: 55}
@@ -126,6 +130,8 @@ PROFILES = {
         "AntiCrease": [22, 64, 64],
         "DownLight": [69, 8, 8],
         "minutes_left": 29,
+        "cycle_energy": {"sum": [[64, 0.01]]},
+        "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
         "machine_status": {"at": 92, "map": {"127": "ready", "64": "running", "74": "stopped"}},
     },
 }

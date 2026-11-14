@@ -110,3 +110,34 @@ class UartTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SumSpecTest(unittest.TestCase):
+    ENERGY = {"sum": [[64, 0.01]]}
+    WATER = {"sum": [[65, 1], [66, 0.01]]}
+
+    def values(self, **at):
+        out = [0] * 100
+        for k, v in at.items():
+            out[int(k[1:])] = v
+        return out
+
+    def test_energy_and_water(self):
+        v = self.values(b64=28, b65=24, b66=35)  # end of the 13/11 cycle: 0.28 kWh, 24.35 L
+        self.assertEqual(wire.field_value(v, self.ENERGY), 0.28)
+        self.assertEqual(wire.field_value(v, self.WATER), 24.35)
+
+    def test_255_holds_no_value(self):
+        v = self.values(b64=255, b65=255, b66=255)
+        self.assertIsNone(wire.field_value(v, self.ENERGY))
+        self.assertIsNone(wire.field_value(v, self.WATER))
+        self.assertEqual(wire.field_value(self.values(b65=12, b66=255), self.WATER), 12)
+
+    def test_short_frame(self):
+        self.assertIsNone(wire.field_value([0] * 66, self.WATER))
+
+    def test_valid_spec(self):
+        self.assertTrue(wire.valid_spec(self.ENERGY) and wire.valid_spec(self.WATER))
+        for bad in ({"sum": []}, {"sum": 64}, {"sum": [[64]]}, {"sum": [[-1, 1]]},
+                    {"sum": [["64", 1]]}, {"sum": [[64, "x"]]}, {"sum": [[64, None]]}):
+            self.assertFalse(wire.valid_spec(bad), bad)

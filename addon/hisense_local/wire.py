@@ -88,8 +88,15 @@ def field_value(values, spec):
 
     spec is an offset (the byte holds the value), {"at": offset, "map": {byte: value}}
     for a byte that holds an internal index for some values, or [offset, mask, on]
-    for a flag stored as one bit of the inverted byte.
+    for a flag stored as one bit of the inverted byte, or {"sum": [[offset, factor], ...]} for a
+    number spread over several bytes (e.g. litres + centilitres). A 255 byte holds no value: it
+    counts as 0, and the field is None when every byte is 255.
     """
+    if isinstance(spec, dict) and "sum" in spec:
+        if any(at >= len(values) for at, _ in spec["sum"]):
+            return None
+        terms = [values[at] * factor for at, factor in spec["sum"] if values[at] != 255]
+        return round(sum(terms), 2) if terms else None
     if isinstance(spec, dict):
         raw = field_value(values, spec["at"])
         return None if raw is None else spec["map"].get(str(raw), raw)
@@ -103,6 +110,11 @@ def field_value(values, spec):
 
 def valid_spec(spec):
     """True when field_value can read spec without raising (specs come from a JSON file)."""
+    if isinstance(spec, dict) and "sum" in spec:
+        terms = spec["sum"]
+        return (isinstance(terms, list) and len(terms) > 0
+                and all(isinstance(t, list) and len(t) == 2 and type(t[0]) is int and t[0] >= 0
+                        and type(t[1]) in (int, float) for t in terms))
     if isinstance(spec, dict):
         return (type(spec.get("at")) is int and spec["at"] >= 0 and isinstance(spec.get("map"), dict)
                 and all(isinstance(v, (int, str)) for v in spec["map"].values()))

@@ -16,6 +16,14 @@
 - A panel inside Home Assistant, through Ingress. It shows whether the washer is connected, how
   many commands are known, and a button to switch between learning and local control.
 
+## 0.1.8.1 (unreleased)
+
+- Two new sensors on the WF5I1045BWQ, Cycle energy (kWh) and Cycle water (L), read from the
+  washer's status block. They count the current cycle and read unknown while the washer reports
+  no value.
+- A status offset can add up several bytes with `{"sum": [[offset, factor], ...]}`, for a value
+  split over litres and centilitres.
+
 ## 0.1.8 (unreleased)
 
 - Prebuilt images for amd64 and aarch64 on GitHub's container registry, so installing no longer
