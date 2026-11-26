@@ -8,6 +8,8 @@ stop buttons.
 
 It needs no cloud account at run time and does not touch the washer's firmware.
 
+From the first capture to replayed commands: [the full write-up on Everything Patched](https://everythingpatched.com/posts/hisense-local/).
+
 Supported models: WF5I1045BWQ only, so far. Does my model work? If you try another one, report
 the result with the [model report form](.github/ISSUE_TEMPLATE/model-report.yml).
 
