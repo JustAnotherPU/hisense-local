@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/media/dashboard.gif" alt="A washer dashboard in a browser: the dial is set to Eco 40-60, Start is pressed and the countdown runs to the end screen" width="560">
+<img src="docs/media/dashboard.gif" alt="A washer dashboard in a tiled laundry room. It goes from Ready to Running with 37 minutes left, then to Done with 0.84 kWh and 62 L, then opens the Care tab" width="720">
 
-<sub>The author's own washer dashboard, not part of this repository. Browser demo, states simulated; nothing on the real machine moved.</sub>
+<sub>The author's own washer dashboard, a separate card that is not part of this repository. Sample data in a test page; nothing on the real machine moved.</sub>
 
 # hisense-local
 
@@ -41,6 +41,19 @@ the result with the [model report form](.github/ISSUE_TEMPLATE/model-report.yml)
 | Offline | No cloud account at run time; the washer stays cut off from the internet |
 
 The add-on cannot build new commands: it replays, byte for byte, frames the real cloud sent. Details: [how it works](docs/GUIDE.md#how-it-works), [entities](docs/GUIDE.md#entities).
+
+## Dashboard
+
+These pictures come from the author's Home Assistant dashboard. It is a custom card that runs on the entities this add-on creates, and it is not in this repository. The screenshots were taken in a test page with sample data, so the cycles and numbers are made up.
+
+<p align="center"><img src="docs/media/dashboard-programs.jpg" alt="Ready screen: the washer in the middle, a dial of program photos above it, a grid of 18 programs and the options on the right, temperature and spin at the bottom" width="720"><br>
+<sub>Ready: pick a program, options, temperature and spin, then Start.</sub></p>
+
+<p align="center"><img src="docs/media/dashboard-history.jpg" alt="Done screen: 3 h 31, 0.84 kWh and 62 L on the left, weekly kWh bars and a list of past cycles on the right" width="720"><br>
+<sub>Done: the cycle's time, energy and water, weekly totals and past cycles.</sub></p>
+
+<p align="center"><img src="docs/media/dashboard-phone.jpg" alt="Three phone screens: a running cycle with 37 minutes left, a finished cycle, and the history list" width="720"><br>
+<sub>On a phone: running, done and history.</sub></p>
 
 ## Requirements
 
