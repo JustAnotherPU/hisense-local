@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- The version the add-on reports (log line, MQTT discovery origin) matches the add-on version
+  again; a test keeps the two equal.
+
 ## 0.2.1 (unreleased)
 
 - Learn mode names program changes, even though temperature, spin and options move with them.
