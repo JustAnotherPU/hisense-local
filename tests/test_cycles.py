@@ -57,6 +57,13 @@ class CycleCase(unittest.IsolatedAsyncioTestCase):
 
 
 class CycleRecordTest(CycleCase):
+    async def test_an_acked_delay_does_not_outlive_the_cycle(self):
+        self.bridge.acked["DelayStartTime"] = 3
+        self.feed(frame(self.fake, READY, 239))
+        self.assertEqual(self.bridge.current("DelayStartTime"), 3)  # still pending a start
+        self.wash()
+        self.assertIsNone(self.bridge.current("DelayStartTime"))
+
     async def test_completed_cycle_is_saved_once_with_the_washers_end_values(self):
         self.wash()
         self.feed(frame(self.fake, RUNNING, 0, kwh=28, water=(24, 35)))  # the end screen stays up

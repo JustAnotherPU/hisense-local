@@ -245,6 +245,8 @@ class Bridge:
         if status not in ("ready", "running", "stopped", "done"):
             return  # unknown or short frame: keep the last known State
         prev, self.prev_status = self.prev_status, status
+        if status != "ready":
+            self.acked.pop("DelayStartTime", None)  # a delay is set and used from ready; never let it outlive that
         if status == "running":
             if self.cycle is None:  # a start is only known when it was seen on this link
                 self.cycle = {"start": self.clock() if prev in ("ready", "stopped", "done") else None}
