@@ -123,6 +123,15 @@ class DoneEventTest(CycleCase):
         self.wash()
         self.assertEqual(len(self.events()), 1)
 
+    async def test_a_relogin_mid_cycle_forgets_the_start(self):
+        f = self.fake
+        self.feed(frame(f, READY, 239), frame(f, RUNNING, 30))
+        self.bridge.on_link(False)  # the start seen before may belong to an older cycle
+        self.feed(frame(f, RUNNING, 20), frame(f, RUNNING, 0, kwh=28))
+        rec, = self.bridge.cycles.records
+        self.assertEqual((rec["start"], rec["duration_min"], rec["kwh"]), (None, None, 0.28))
+        self.assertEqual(len(self.events()), 1)
+
     async def test_an_unreadable_frame_between_running_and_done_keeps_the_edge(self):
         f = self.fake
         self.feed(frame(f, READY, 239), frame(f, RUNNING, 2), [0] * 20, frame(f, RUNNING, 0, kwh=28))
@@ -144,6 +153,8 @@ class DoneEventTest(CycleCase):
         self.assertEqual(cmps["cycle_done"]["event_types"], ["cycle_done"])
         self.assertEqual(cmps["cycle_done"]["stat_t"], EVENT)
         self.assertEqual(cmps["last_cycle"]["stat_t"], "hisense_local/last_cycle")
+        for key in ("cycle_done", "last_cycle"):  # add-on availability only: the washer sleeps when idle
+            self.assertNotIn("avty", cmps[key])
         per = dict(self.make(per_entity=True).discovery())
         event = per["homeassistant/event/hisense_local/cycle_done/config"]
         self.assertEqual(event["stat_t"], EVENT)  # overrides the shared state topic
@@ -202,6 +213,7 @@ class DrumCleanTest(CycleCase):
         cmps = self.make(drum_clean_every=30).discovery()[0][1]["cmps"]
         self.assertEqual(cmps["drum_clean_due"]["p"], "binary_sensor")
         self.assertEqual(cmps["cycles_since_drum_clean"]["p"], "sensor")
+        self.assertNotIn("avty", cmps["drum_clean_due"])
         cmps = self.make(drum_clean_every=0).discovery()[0][1]["cmps"]
         self.assertNotIn("drum_clean_due", cmps)
         self.assertNotIn("cycles_since_drum_clean", self.bridge.state())

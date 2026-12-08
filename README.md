@@ -108,10 +108,13 @@ All of this is new in 0.3.0 and has only run in the tests so far ([TESTED.md](do
   spin, and the kWh and water the washer reports at the end. The Last cycle sensor shows the end
   time with the rest as attributes (topic `hisense_local/last_cycle`), and the panel lists the last
   50. If the add-on started or the washer logged in again mid-cycle, start and duration stay empty.
+  A cycle whose end screen is first seen after a new login is neither saved nor announced.
 - **Done event.** An event entity, Cycle done, with the event type `cycle_done`, on the
   non-retained topic `hisense_local/event/cycle_done`. The payload carries `program`,
   `duration_min`, `kwh`, `water_l` and `end`. It never fires on the first status after a restart or
-  a new login.
+  a new login. The history entities depend on the add-on only, so they stay available while the
+  washer sleeps; an add-on restart still makes them unavailable for a moment, so automations should
+  ignore changes coming from `unavailable`.
 - **Drum clean reminder.** Cycles since drum clean counts the finished cycles after the last one
   on the Drum clean program; Drum clean due turns on at `drum_clean_every`. Counting starts with
   the first cycle the add-on records.
@@ -120,13 +123,17 @@ All of this is new in 0.3.0 and has only run in the tests so far ([TESTED.md](do
   Stop and pause always go through. A refusal shows on `hisense_local/result` as
   `refused quiet hours` or `refused inhibit`. Quiet hours use the `TZ` the Supervisor gives the
   add-on; without a usable zone they are off and the log says so. A delayed start is judged at the
-  moment it would begin, using the delay last acknowledged through the add-on. Starts pressed on
+  moment it would begin, using the delay last acknowledged through the add-on since the washer's
+  last login. That value is not read back from the washer (its effect is unconfirmed, see
+  [limits](docs/limits.md#accepted-effect-not-confirmed)), and a delay set on the washer itself is
+  unknown, so the start is then judged as immediate. Starts pressed on
   the washer itself, or sent from the phone app in learn mode, never pass through the add-on and
   cannot be held back.
 - **Checks.** The panel, and `api/checks` behind it, show the MQTT link, the washer login and its
   time, the age of the last status, the session, the recorded commands, the model readings and
   the start gate. The add-on cannot see the router redirect; a recent login and a fresh status are
-  the sign that it still works.
+  the sign that it still works. In learn mode the login goes to the cloud, so Washer reads not
+  logged in; only the status age means something there.
 
 The add-on publishes only port 4444/tcp, for the washer link. Its panel opens inside Home Assistant through Ingress.
 

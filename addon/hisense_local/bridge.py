@@ -97,11 +97,12 @@ class Bridge:
                                val_tpl=f"{{{{ value_json.{field} }}}}",
                                **({"unit_of_meas": unit} if unit else {}))
         if self.drum_clean_every:
-            cmps["cycles_since_drum_clean"] = dict(both, p="sensor", name=catalog.ENTITY_NAMES["cycles_since_drum_clean"],
+            # history entities stay available while the washer sleeps: they need the add-on only
+            cmps["cycles_since_drum_clean"] = dict(p="sensor", name=catalog.ENTITY_NAMES["cycles_since_drum_clean"],
                                                    val_tpl="{{ value_json.cycles_since_drum_clean }}")
-            cmps["drum_clean_due"] = dict(both, p="binary_sensor", name=catalog.ENTITY_NAMES["drum_clean_due"],
+            cmps["drum_clean_due"] = dict(p="binary_sensor", name=catalog.ENTITY_NAMES["drum_clean_due"],
                                           val_tpl="{{ value_json.drum_clean_due }}")
-        cmps["cycle_done"] = dict(both, p="event", name=catalog.ENTITY_NAMES["cycle_done"],
+        cmps["cycle_done"] = dict(p="event", name=catalog.ENTITY_NAMES["cycle_done"],
                                   stat_t=f"{BASE}/event/cycle_done", event_types=["cycle_done"])
         cmps["last_cycle"] = {"p": "sensor", "name": catalog.ENTITY_NAMES["last_cycle"], "dev_cla": "timestamp",
                               "stat_t": f"{BASE}/last_cycle", "val_tpl": "{{ value_json.end }}",
@@ -212,7 +213,8 @@ class Bridge:
     def on_link(self, ready):
         if not ready:
             self.acked.clear()  # ack-based state is unknown after a reconnect
-            self.prev_status = None  # so the first frame of a new login is never an edge
+            # the first frame of a new login is never an edge, and a start seen before it may be stale
+            self.prev_status, self.cycle = None, None
         else:
             self.last_login = self.clock()
         self.publish_link()
