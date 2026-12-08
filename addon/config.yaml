@@ -36,6 +36,7 @@ options:
   calibrate: false
   calibrate_cycle: false
   learn_mode: false
+  drum_clean_every: 30
 schema:
   mqtt_url: str
   mqtt_user: str?
@@ -49,3 +50,4 @@ schema:
   calibrate: bool
   calibrate_cycle: bool
   learn_mode: bool
+  drum_clean_every: int(0,)

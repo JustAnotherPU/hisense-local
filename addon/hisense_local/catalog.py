@@ -91,6 +91,10 @@ ENTITY_NAMES = {
     "frames": "Recorded frames",
     "session": "Session",
     "mode": "Mode",
+    "cycle_done": "Cycle done",
+    "last_cycle": "Last cycle",
+    "cycles_since_drum_clean": "Cycles since drum clean",
+    "drum_clean_due": "Drum clean due",
 }
 
 # Sensors read from the status block. Offsets are filled by calibration

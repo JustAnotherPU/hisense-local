@@ -5,11 +5,14 @@ loop with run_coroutine_threadsafe. Retained messages on command topics are
 dropped, so a stale message on the broker can never start the washer.
 """
 import asyncio
+import datetime
 import json
 import logging
 import re
+import time
 
 from . import catalog, wire
+from . import cycles as cyclelib
 
 log = logging.getLogger("bridge")
 
@@ -32,7 +35,8 @@ def controls(labels):
 
 class Bridge:
     def __init__(self, client, loop, gateway, *, offsets=None, per_entity=False,
-                 mode="local", capture=None, learner=None, save_offsets=None):
+                 mode="local", capture=None, learner=None, save_offsets=None,
+                 cycles=None, drum_clean_every=0, clock=time.time):
         self.client = client
         self.loop = loop
         self.gateway = gateway
@@ -45,6 +49,10 @@ class Bridge:
         self.acked = {}  # prop -> value, from acknowledged commands
         self.last_result = None
         self.asleep = False  # a command went unanswered: the washer switched itself off
+        self.cycles = cycles if cycles is not None else cyclelib.Store()
+        self.drum_clean_every, self.clock = drum_clean_every, clock
+        self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
+        self.cycle = None  # the cycle seen running: start, settings, last energy and water
         self.available = controls(gateway.session.labels if gateway.session else ())
         self.selects, self.switches, self.buttons = self._plan()
         self.offered = {f"{p}={v}" for p, (_, names) in self.selects.items() for v in names}
@@ -85,6 +93,16 @@ class Bridge:
             cmps[field] = dict(both, p="sensor", name=label,
                                val_tpl=f"{{{{ value_json.{field} }}}}",
                                **({"unit_of_meas": unit} if unit else {}))
+        if self.drum_clean_every:
+            cmps["cycles_since_drum_clean"] = dict(both, p="sensor", name=catalog.ENTITY_NAMES["cycles_since_drum_clean"],
+                                                   val_tpl="{{ value_json.cycles_since_drum_clean }}")
+            cmps["drum_clean_due"] = dict(both, p="binary_sensor", name=catalog.ENTITY_NAMES["drum_clean_due"],
+                                          val_tpl="{{ value_json.drum_clean_due }}")
+        cmps["cycle_done"] = dict(both, p="event", name=catalog.ENTITY_NAMES["cycle_done"],
+                                  stat_t=f"{BASE}/event/cycle_done", event_types=["cycle_done"])
+        cmps["last_cycle"] = {"p": "sensor", "name": catalog.ENTITY_NAMES["last_cycle"], "dev_cla": "timestamp",
+                              "stat_t": f"{BASE}/last_cycle", "val_tpl": "{{ value_json.end }}",
+                              "json_attr_t": f"{BASE}/last_cycle"}
         for key in ("last_result", "frames", "session", "mode"):
             cmps[key] = {"p": "sensor", "name": catalog.ENTITY_NAMES[key], "ent_cat": "diagnostic",
                          "val_tpl": f"{{{{ value_json.{key} }}}}"}
@@ -121,6 +139,7 @@ class Bridge:
         self.publish_discovery()
         client.publish(f"{BASE}/alive", "online", qos=1, retain=True)
         self.loop.call_soon_threadsafe(self.publish_link)
+        self.loop.call_soon_threadsafe(self.publish_last_cycle)
 
     def publish_discovery(self):
         for topic, payload in self.discovery():
@@ -172,12 +191,65 @@ class Bridge:
             if self.save_offsets:
                 self.save_offsets(self.offsets, self.learner.remaining())
             self.publish_discovery()  # a new sensor may appear
+        try:
+            self.track_cycle(values)
+        except Exception as exc:  # the status path must never drop the washer link
+            log.error("cycle tracking failed (%s)", type(exc).__name__)
         self.publish_state()
 
     def on_link(self, ready):
         if not ready:
             self.acked.clear()  # ack-based state is unknown after a reconnect
+            self.prev_status = None  # so the first frame of a new login is never an edge
         self.publish_link()
+
+    # -- cycles ----------------------------------------------------------------------
+    def read(self, values, field):
+        spec = self.offsets.get(field)
+        return None if spec is None else wire.field_value(values, spec)
+
+    def track_cycle(self, values):
+        status = self.state().get("machine_status")
+        if status not in ("ready", "running", "stopped", "done"):
+            return  # unknown or short frame: keep the last known State
+        prev, self.prev_status = self.prev_status, status
+        if status == "running":
+            if self.cycle is None:  # a start is only known when it was seen on this link
+                self.cycle = {"start": self.clock() if prev in ("ready", "stopped", "done") else None}
+            self.note(values)
+        elif status == "done" and prev == "running" and self.cycle is not None:
+            self.note(values)  # the end screen holds the washer's own totals
+            self.finish()
+        elif status in ("ready", "stopped"):
+            self.cycle = None
+
+    def note(self, values):
+        for key, field in (("program_id", "Selected_program_ID"), ("temperature", "temperature"),
+                           ("spin", "Spin_speed_rpm"), ("kwh", "cycle_energy"), ("water_l", "cycle_water")):
+            value = self.read(values, field)
+            if value is not None:
+                self.cycle[key] = value
+
+    def finish(self):
+        cycle, self.cycle, end = self.cycle, None, self.clock()
+        start = cycle["start"]
+        record = {"start": iso(start), "end": iso(end),
+                  "duration_min": None if start is None else round((end - start) / 60),
+                  "program_id": cycle.get("program_id"), "program": catalog.PROGRAMS.get(cycle.get("program_id")),
+                  "temperature": catalog.TEMPERATURES.get(cycle.get("temperature")),
+                  "spin": catalog.SPINS.get(cycle.get("spin")),
+                  "kwh": cycle.get("kwh"), "water_l": cycle.get("water_l")}
+        log.info("cycle done: %s, %s min", record["program"], record["duration_min"])
+        event = {k: record[k] for k in ("program", "duration_min", "kwh", "water_l", "end")}
+        self.client.publish(f"{BASE}/event/cycle_done", json.dumps(dict(event_type="cycle_done", **event)),
+                            qos=0, retain=False)  # an event replayed by the broker would fire twice
+        self.cycles.add(record)
+        self.publish_last_cycle()
+
+    def publish_last_cycle(self):
+        last = self.cycles.last()
+        if last is not None:
+            self.client.publish(f"{BASE}/last_cycle", json.dumps(last), qos=1, retain=True)
 
     def publish_link(self):
         self.client.publish(f"{BASE}/washer", "online" if self.gateway.ready else "offline",
@@ -213,6 +285,10 @@ class Bridge:
         if self.capture is not None:
             mode = "capture running" if self.capture.running else (
                 "capture armed" if self.capture.armed() else mode)
+        if self.drum_clean_every:
+            since = self.cycles.since_drum_clean()
+            out.update(cycles_since_drum_clean=since,
+                       drum_clean_due="ON" if since >= self.drum_clean_every else "OFF")
         out.update(last_result=self.last_result, frames=len(session.labels) if session else 0,
                    session=session.id[:4] if session else None, mode=mode)
         return out
@@ -224,3 +300,8 @@ class Bridge:
         self.client.publish(f"{BASE}/capture/got",
                             json.dumps({"label": label, "seq": seq, "session": sid[:4] if sid else None}),
                             qos=0)
+
+
+def iso(ts):
+    """Local ISO 8601 time with its offset, or None."""
+    return None if ts is None else datetime.datetime.fromtimestamp(ts).astimezone().isoformat(timespec="seconds")

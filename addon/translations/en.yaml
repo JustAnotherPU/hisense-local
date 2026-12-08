@@ -27,5 +27,8 @@ configuration:
   calibrate_cycle:
     name: Calibrate with a cycle
     description: Also run START, PAUSE, RESUME, STOP on the quick program. Drum must be empty.
+  drum_clean_every:
+    name: Drum clean every
+    description: Number of finished cycles after which the "Drum clean due" sensor turns on. 0 turns the reminder off.
 network:
   4444/tcp: Washer TLS link
