@@ -30,5 +30,8 @@ configuration:
   drum_clean_every:
     name: Drum clean every
     description: Number of finished cycles after which the "Drum clean due" sensor turns on. 0 turns the reminder off.
+  quiet_hours:
+    name: Quiet hours
+    description: "HH:MM-HH:MM, for example 22:00-07:00. Start and resume sent through the add-on are refused inside it, in the time zone of Home Assistant. Empty turns it off."
 network:
   4444/tcp: Washer TLS link

@@ -75,7 +75,8 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
     def test_on_connect_subscribes_qos0_and_retains_discovery(self):
         self.bridge.loop = SimpleNamespace(call_soon_threadsafe=lambda fn, *a: None)
         self.bridge.on_connect(self.client, None, {}, 0)
-        self.assertEqual(self.client.subscribed, [("hisense_local/set/+", 0), ("hisense_local/capture/next", 0)])
+        self.assertEqual(self.client.subscribed, [("hisense_local/set/+", 0), ("hisense_local/capture/next", 0),
+                                                  ("hisense_local/inhibit", 0)])
         retained = {t for t, _, r in self.client.published if r}
         self.assertIn("homeassistant/device/hisense_local/config", retained)
         self.assertIn("hisense_local/alive", retained)

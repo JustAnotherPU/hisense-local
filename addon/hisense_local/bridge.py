@@ -13,6 +13,7 @@ import time
 
 from . import catalog, wire
 from . import cycles as cyclelib
+from . import gate as gatelib
 
 log = logging.getLogger("bridge")
 
@@ -36,7 +37,7 @@ def controls(labels):
 class Bridge:
     def __init__(self, client, loop, gateway, *, offsets=None, per_entity=False,
                  mode="local", capture=None, learner=None, save_offsets=None,
-                 cycles=None, drum_clean_every=0, clock=time.time):
+                 cycles=None, drum_clean_every=0, clock=time.time, gate=None):
         self.client = client
         self.loop = loop
         self.gateway = gateway
@@ -51,6 +52,7 @@ class Bridge:
         self.asleep = False  # a command went unanswered: the washer switched itself off
         self.cycles = cycles if cycles is not None else cyclelib.Store()
         self.drum_clean_every, self.clock = drum_clean_every, clock
+        self.gate = gate if gate is not None else gatelib.Gate(zone=None)
         self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
         self.cycle = None  # the cycle seen running: start, settings, last energy and water
         self.available = controls(gateway.session.labels if gateway.session else ())
@@ -136,6 +138,7 @@ class Bridge:
         log.info("MQTT connected")
         client.subscribe(f"{BASE}/set/+", qos=0)
         client.subscribe(f"{BASE}/capture/next", qos=0)
+        client.subscribe(f"{BASE}/inhibit", qos=0)
         self.publish_discovery()
         client.publish(f"{BASE}/alive", "online", qos=1, retain=True)
         self.loop.call_soon_threadsafe(self.publish_link)
@@ -146,6 +149,10 @@ class Bridge:
             self.client.publish(topic, json.dumps(payload), qos=1, retain=True)
 
     def on_message(self, client, userdata, msg):
+        if msg.topic == f"{BASE}/inhibit":  # retained is fine here: it can only hold starts back
+            payload = msg.payload[:16].decode("utf-8", "replace")
+            self.loop.call_soon_threadsafe(self.gate.set_inhibit, payload)
+            return
         if msg.retain:
             log.warning("ignored a retained message on %s", msg.topic)
             return
@@ -170,7 +177,11 @@ class Bridge:
     async def command(self, prop, payload):
         label = self.label_for(prop, payload)
         # only what discovery offers can be sent (temperature=1, dose levels... stay out)
-        result = await self.gateway.send(label) if label in self.offered else "not offered"
+        if label not in self.offered:
+            result = "not offered"
+        else:
+            delay = self.current("DelayStartTime") if label == "Actions=2" else 0  # known only once acked
+            result = self.gate.refusal(label, delay if type(delay) is int else 0) or await self.gateway.send(label)
         log.info("command %s -> %s", label, result)
         if result in ("ok", "no ack"):
             self.asleep = result == "no ack"

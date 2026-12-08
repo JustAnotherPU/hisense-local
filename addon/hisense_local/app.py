@@ -12,6 +12,7 @@ from . import cycles as cyclelib
 from . import session as sessionlib
 from . import wire
 from .bridge import BASE, NAME, VERSION, Bridge
+from .gate import Gate
 from .gateway import Gateway, server_context, short
 
 log = logging.getLogger("app")
@@ -162,7 +163,8 @@ async def run_async(args, opts):
                     per_entity=opts.get("discovery") == "per_entity", capture=capture,
                     learner=learner, save_offsets=save_offsets,
                     cycles=cyclelib.Store(os.path.join(args.data, "cycles.json")),
-                    drum_clean_every=max(0, int(opts.get("drum_clean_every") or 0)))
+                    drum_clean_every=max(0, int(opts.get("drum_clean_every") or 0)),
+                    gate=Gate(opts.get("quiet_hours") or ""))
     gw.on_status, gw.on_link = bridge.on_status, bridge.on_link
     if capture is not None:
         capture.on_got = bridge.capture_got
