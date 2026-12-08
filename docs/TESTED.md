@@ -1,0 +1,33 @@
+# What was tested, and where
+
+Back to the [README](../README.md). "Offline" means the unit tests (`python3 -m unittest`), with
+status frames built byte for byte in the WF5I1045BWQ layout and passed through the real frame
+decoder. "Live" means on the test washer.
+
+## 0.3.0
+
+Everything new in 0.3.0 is offline only. The live check is pending on the next real wash.
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| Version: code, `config.yaml` and changelog agree | `tests/test_version.py` | Not needed |
+| Cycle history in `/data/cycles.json` | `tests/test_cycles.py`: record on the running to done edge, washer's end values, fallback to the last values seen running, start unknown when joined mid-cycle, stopped cycle not saved, cap of 500, unreadable file never overwritten, a failing store never breaks the status path | Pending |
+| Cycle done event | `tests/test_cycles.py`: fired once, not retained, never on the first status after a restart or a new login, an unreadable frame between running and done keeps the edge | Pending |
+| Relayed login resets the edge (learn mode) | `tests/test_capture.py` | Pending |
+| Drum clean reminder | `tests/test_cycles.py`: count from the saved history, reset by a Drum clean cycle, entities only when on | Pending |
+| Start gate | `tests/test_gate.py`: quiet hours across midnight and in a local zone, delayed start judged when it would begin, inhibit (retained accepted, unknown payload ignored), stop and pause never gated, no or unknown `TZ` leaves starts open | Pending |
+| Checks and panel history | `tests/test_checks.py`: fields, `api/checks` and `api/cycles` over HTTP, a failing read answers 500; panel rendered once in a headless browser with made-up data | Pending |
+
+Assumptions the live check should confirm:
+
+- The end screen reads as `done` (State running with no time left) right after the last running
+  status, with nothing else in between that reads as a State.
+- The kWh and water bytes hold the cycle's totals on the end screen.
+- The Supervisor passes `TZ`, and the image has the zone data for it. If not, the log says
+  quiet hours are off.
+- Home Assistant accepts the event entity through device discovery.
+
+## Earlier releases
+
+What was checked on the machine for earlier releases is in [limits](limits.md#verified-on-the-machine).
+The cycle energy and water sensors (0.1.8.1) were read on a real wash.

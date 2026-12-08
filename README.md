@@ -33,9 +33,11 @@ the result with the [model report form](.github/ISSUE_TEMPLATE/model-report.yml)
 | --- | --- |
 | Settings | Program, temperature, spin, delay, options, child lock, drum light |
 | Buttons | Start, pause, resume and stop |
-| Status | Time left and State (`ready`, `running`, `stopped`, `done`, `off`) |
+| Status | Time left and State (`ready`, `running`, `stopped`, `done`, `off`), cycle energy and water |
+| History | Each finished cycle saved with its kWh and water, a `cycle_done` event, a drum clean reminder |
+| Start gate | Quiet hours and an inhibit topic hold back remote starts |
 | Learn mode | Records each command you send from the phone app, so local control builds up as you use the machine |
-| Panel | A page inside Home Assistant (Ingress): washer link, known commands, a learn / local switch |
+| Panel | A page inside Home Assistant (Ingress): washer link, known commands, a learn / local switch, checks, cycle history |
 | Offline | No cloud account at run time; the washer stays cut off from the internet |
 
 The add-on cannot build new commands: it replays, byte for byte, frames the real cloud sent. Details: [how it works](docs/GUIDE.md#how-it-works), [entities](docs/GUIDE.md#entities).
@@ -94,6 +96,37 @@ On another model, run a [calibration](docs/GUIDE.md#calibration) first; [learn m
 | `calibrate` | `false` | Run a calibration instead of serving, then stop |
 | `calibrate_cycle` | `false` | Include a short start/pause/resume/stop in the calibration |
 | `learn_mode` | `false` | Relay each login to the cloud and record the commands sent from the phone app |
+| `drum_clean_every` | `30` | Finished cycles before Drum clean due turns on; `0` turns the reminder off |
+| `quiet_hours` | empty | `HH:MM-HH:MM`, e.g. `22:00-07:00`: start and resume are refused inside it; empty turns it off |
+
+## Cycles, reminder and start gate
+
+All of this is new in 0.3.0 and has only run in the tests so far ([TESTED.md](docs/TESTED.md)).
+
+- **Cycle history.** When the State goes from `running` to `done` while the add-on watches, the
+  cycle is saved in `/data/cycles.json` (newest 500): start, end, duration, program, temperature,
+  spin, and the kWh and water the washer reports at the end. The Last cycle sensor shows the end
+  time with the rest as attributes (topic `hisense_local/last_cycle`), and the panel lists the last
+  50. If the add-on started or the washer logged in again mid-cycle, start and duration stay empty.
+- **Done event.** An event entity, Cycle done, with the event type `cycle_done`, on the
+  non-retained topic `hisense_local/event/cycle_done`. The payload carries `program`,
+  `duration_min`, `kwh`, `water_l` and `end`. It never fires on the first status after a restart or
+  a new login.
+- **Drum clean reminder.** Cycles since drum clean counts the finished cycles after the last one
+  on the Drum clean program; Drum clean due turns on at `drum_clean_every`. Counting starts with
+  the first cycle the add-on records.
+- **Start gate.** Start and resume sent through the add-on are refused inside `quiet_hours`, or
+  while `hisense_local/inhibit` holds `on` (retained is fine; `off` or an empty payload clears it).
+  Stop and pause always go through. A refusal shows on `hisense_local/result` as
+  `refused quiet hours` or `refused inhibit`. Quiet hours use the `TZ` the Supervisor gives the
+  add-on; without a usable zone they are off and the log says so. A delayed start is judged at the
+  moment it would begin, using the delay last acknowledged through the add-on. Starts pressed on
+  the washer itself, or sent from the phone app in learn mode, never pass through the add-on and
+  cannot be held back.
+- **Checks.** The panel, and `api/checks` behind it, show the MQTT link, the washer login and its
+  time, the age of the last status, the session, the recorded commands, the model readings and
+  the start gate. The add-on cannot see the router redirect; a recent login and a fresh status are
+  the sign that it still works.
 
 The add-on publishes only port 4444/tcp, for the washer link. Its panel opens inside Home Assistant through Ingress.
 

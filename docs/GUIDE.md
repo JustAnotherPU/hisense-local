@@ -106,12 +106,18 @@ and are available only while both the add-on and the washer link are up.
 - Buttons: start, pause, resume, stop (recorded with `--with-cycle`).
 - Sensors: time left in minutes and State, which reads `ready`, `running`, `stopped`, `done` (end
   screen) or `off` (the washer stopped answering). They come from the built-in readings or a
-  calibration. Diagnostics: last command result, recorded frames, session, mode.
+  calibration. Cycle energy and Cycle water (WF5I1045BWQ readings). Last cycle (a timestamp with
+  the cycle's details as attributes, on `hisense_local/last_cycle`). Cycles since drum clean and
+  the binary sensor Drum clean due, when `drum_clean_every` is above 0. Diagnostics: last command
+  result, recorded frames, session, mode.
+- Event: Cycle done, type `cycle_done`, on the non-retained topic `hisense_local/event/cycle_done`.
 
 Commands go to `hisense_local/set/<property>`. Each result is published on `hisense_local/result`:
 `ok`, `refused err=N`, `no ack`, `not captured`, `not offered`, `washer offline`, `logging in` or
-`capture running`. Retained messages on command topics are ignored, so a stale message on the
-broker can never start the machine.
+`capture running`, `refused quiet hours` or `refused inhibit`. Retained messages on command
+topics are ignored, so a stale message on the broker can never start the machine. The one topic
+that accepts a retained message is `hisense_local/inhibit` (`on` / `off`): it can only hold starts
+back. See [the README](../README.md#cycles-reminder-and-start-gate).
 
 ## Security notes
 

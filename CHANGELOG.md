@@ -2,6 +2,20 @@
 
 ## 0.3.0 (unreleased)
 
+- Cycle history. Each finished cycle (State going from running to done while the add-on watches)
+  is saved in `/data/cycles.json`, newest 500 kept: start, end, duration, program, temperature,
+  spin, and the washer's own kWh and water. A file that cannot be read is never overwritten. The
+  last cycle is a sensor with the rest as attributes, and the panel shows a history table.
+- A `cycle_done` event entity, fired once per finished cycle on a non-retained topic. Never on the
+  first status after a restart or a new login, so a washer already on the end screen does not
+  fire it again.
+- Drum clean reminder: `drum_clean_every` (default 30, 0 turns it off) adds Cycles since drum
+  clean and Drum clean due.
+- Start gate: `quiet_hours` and the `hisense_local/inhibit` topic hold back start and resume sent
+  through the add-on. Stop and pause always go through. Refusals show on `hisense_local/result`.
+- Checks on the panel and at `api/checks`: MQTT, washer login, age of the last status, session,
+  recorded commands, model readings and the start gate.
+- Fix: in learn mode a relayed login now counts as a new link for the cycle tracking.
 - The version the add-on reports (log line, MQTT discovery origin) matches the add-on version
   again; a test keeps the two equal.
 
