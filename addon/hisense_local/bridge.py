@@ -37,7 +37,7 @@ def controls(labels):
 class Bridge:
     def __init__(self, client, loop, gateway, *, offsets=None, per_entity=False,
                  mode="local", capture=None, learner=None, save_offsets=None,
-                 cycles=None, drum_clean_every=0, clock=time.time, gate=None):
+                 cycles=None, drum_clean_every=0, clock=time.time, gate=None, model=""):
         self.client = client
         self.loop = loop
         self.gateway = gateway
@@ -53,6 +53,7 @@ class Bridge:
         self.cycles = cycles if cycles is not None else cyclelib.Store()
         self.drum_clean_every, self.clock = drum_clean_every, clock
         self.gate = gate if gate is not None else gatelib.Gate(zone=None)
+        self.model, self.last_login, self.last_frame = model, None, None
         self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
         self.cycle = None  # the cycle seen running: start, settings, last energy and water
         self.available = controls(gateway.session.labels if gateway.session else ())
@@ -194,7 +195,7 @@ class Bridge:
         return result
 
     def on_status(self, values):
-        self.values, self.asleep = values, False
+        self.values, self.asleep, self.last_frame = values, False, self.clock()
         got = self.learner.feed(values) if self.learner else {}
         if got:
             log.info("learned from this cycle: %s", got)
@@ -212,7 +213,25 @@ class Bridge:
         if not ready:
             self.acked.clear()  # ack-based state is unknown after a reconnect
             self.prev_status = None  # so the first frame of a new login is never an edge
+        else:
+            self.last_login = self.clock()
         self.publish_link()
+
+    def checks(self):
+        """What the panel's Checks section shows. The router redirect itself cannot be seen from here."""
+        session = self.gateway.session
+        return {
+            "mqtt_connected": bool(self.client.is_connected()),
+            "washer_logged_in": bool(self.gateway.ready),
+            "last_login": iso(self.last_login),
+            "last_status_age_s": None if self.last_frame is None else round(self.clock() - self.last_frame),
+            "session": session is not None,
+            "recorded_commands": len(session.labels) if session else 0,
+            "model": self.model or None,
+            "profile_loaded": self.model in catalog.PROFILES,
+            "status_fields": sorted(self.offsets),
+            "gate": self.gate.state(),
+        }
 
     # -- cycles ----------------------------------------------------------------------
     def read(self, values, field):

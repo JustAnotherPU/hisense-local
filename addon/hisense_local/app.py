@@ -164,7 +164,7 @@ async def run_async(args, opts):
                     learner=learner, save_offsets=save_offsets,
                     cycles=cyclelib.Store(os.path.join(args.data, "cycles.json")),
                     drum_clean_every=max(0, int(opts.get("drum_clean_every") or 0)),
-                    gate=Gate(opts.get("quiet_hours") or ""))
+                    gate=Gate(opts.get("quiet_hours") or ""), model=opts.get("model", ""))
     gw.on_status, gw.on_link = bridge.on_status, bridge.on_link
     if capture is not None:
         capture.on_got = bridge.capture_got
@@ -210,7 +210,8 @@ def start_ingress(gw, bridge, capture):
         web.set_own_option("learn_mode", bool(want_learn))
 
     try:
-        return web.serve_ingress(INGRESS_PORT, status, set_mode)
+        return web.serve_ingress(INGRESS_PORT, status, set_mode, checks_getter=bridge.checks,
+                                 cycles_getter=lambda: bridge.cycles.records[-50:][::-1])
     except OSError as exc:
         log.warning("Ingress panel not started: errno=%s %s", exc.errno, exc.strerror)
         return None

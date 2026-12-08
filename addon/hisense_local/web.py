@@ -64,6 +64,8 @@ def _api(method, path, headers, body=None):
 class _Handler(BaseHTTPRequestHandler):
     status_getter = staticmethod(lambda: {})
     set_mode = staticmethod(lambda learn_on: None)
+    checks_getter = staticmethod(lambda: {})
+    cycles_getter = staticmethod(lambda: [])
 
     def log_message(self, *_):  # keep the add-on log quiet
         pass
@@ -82,6 +84,12 @@ class _Handler(BaseHTTPRequestHandler):
             return self._send(200, PAGE, "text/html; charset=utf-8")
         if path == "/api/status":
             return self._send(200, json.dumps(self.status_getter()))
+        if path in ("/api/checks", "/api/cycles"):
+            getter = self.checks_getter if path == "/api/checks" else self.cycles_getter
+            try:
+                return self._send(200, json.dumps(getter()))
+            except Exception as exc:  # a failed read must never take the panel down
+                return self._send(500, json.dumps({"error": type(exc).__name__}))
         self._send(404, json.dumps({"error": "not found"}))
 
     def do_POST(self):
@@ -98,11 +106,13 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, json.dumps({"ok": True, "restarting": True}))
 
 
-def serve_ingress(port, status_getter, set_mode):
+def serve_ingress(port, status_getter, set_mode, checks_getter=dict, cycles_getter=list, host="0.0.0.0"):
     """Start the Ingress HTTP server in a daemon thread. Returns the server (for .shutdown())."""
     _Handler.status_getter = staticmethod(status_getter)
     _Handler.set_mode = staticmethod(set_mode)
-    httpd = ThreadingHTTPServer(("0.0.0.0", port), _Handler)
+    _Handler.checks_getter = staticmethod(checks_getter)
+    _Handler.cycles_getter = staticmethod(cycles_getter)
+    httpd = ThreadingHTTPServer((host, port), _Handler)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     log.info("Ingress panel on :%d", port)
     return httpd
@@ -139,6 +149,15 @@ PAGE = """<!doctype html>
   button:active:not(:disabled) { transform:scale(.99); }
   .note { font-size:14px; color:var(--muted); margin-top:20px; }
   .err { color:#c0392b; }
+  h2 { font-size:13px; font-weight:600; color:var(--muted); letter-spacing:.02em;
+       text-transform:uppercase; margin:44px 0 12px; }
+  dl { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; font-size:15px; }
+  dt { color:var(--muted); }
+  dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  table { width:100%; border-collapse:collapse; font-size:14px; font-variant-numeric:tabular-nums; }
+  th { text-align:left; color:var(--muted); font-weight:500; padding:6px 4px; border-bottom:1px solid var(--line); }
+  td { padding:6px 4px; border-bottom:1px solid var(--line); }
+  th.n, td.n { text-align:right; }
 </style></head>
 <body><main>
   <h1>Hisense Local</h1>
@@ -147,6 +166,14 @@ PAGE = """<!doctype html>
   <div class="count"><span id="count">0</span> <small>commands learned</small></div>
   <button id="btn" disabled>…</button>
   <p class="note" id="note"></p>
+  <h2>Checks</h2>
+  <dl id="checks"></dl>
+  <p class="note">The add-on cannot see the router redirect. A recent login and a fresh status
+    frame are the sign that the redirect still sends the washer here.</p>
+  <h2>Last cycles</h2>
+  <table id="cycles"><thead><tr><th>Ended</th><th>Program</th><th class="n">Min</th>
+    <th class="n">kWh</th><th class="n">Water (L)</th></tr></thead><tbody></tbody></table>
+  <p class="note" id="nocycles">No finished cycle yet.</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -192,8 +219,64 @@ $('btn').onclick = async () => {
   }
 };
 
-refresh();
-setInterval(refresh, 5000);
+const show = v => (v === null || v === undefined) ? '—' : String(v);
+const yes = (v, on, off) => v ? on : off;
+
+function gateText(g) {
+  if (!g) return '—';
+  if (g.inhibit) return 'Starts held back (inhibit on)';
+  if (!g.quiet_hours) return 'Open';
+  if (!g.time_zone) return 'Open (no time zone, quiet hours off)';
+  return (g.quiet_now ? 'Quiet hours now, ' : 'Open, quiet ') + g.quiet_hours;
+}
+
+async function refreshChecks() {
+  try {
+    const c = await (await fetch('api/checks', {cache:'no-store'})).json();
+    const age = c.last_status_age_s;
+    const rows = [
+      ['MQTT broker', yes(c.mqtt_connected, 'Connected', 'Not connected')],
+      ['Washer', yes(c.washer_logged_in, 'Logged in', 'Not logged in')],
+      ['Last login', c.last_login ? new Date(c.last_login).toLocaleString() : 'Not since the add-on started'],
+      ['Last status', age === null ? 'None yet' : age + ' s ago'],
+      ['Session', yes(c.session, 'Present', 'Missing')],
+      ['Recorded commands', show(c.recorded_commands)],
+      ['Model', show(c.model) + yes(c.profile_loaded, ' (built-in readings)', '')],
+      ['Start gate', gateText(c.gate)],
+    ];
+    const dl = $('checks');
+    dl.replaceChildren();
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = v;
+      dl.append(dt, dd);
+    }
+  } catch (e) { /* the status line already reports a panel outage */ }
+}
+
+async function refreshCycles() {
+  try {
+    const list = await (await fetch('api/cycles', {cache:'no-store'})).json();
+    const body = $('cycles').tBodies[0];
+    body.replaceChildren();
+    for (const c of list) {
+      const tr = document.createElement('tr');
+      const cells = [c.end ? new Date(c.end).toLocaleString() : '—', show(c.program),
+                     show(c.duration_min), show(c.kwh), show(c.water_l)];
+      cells.forEach((v, i) => {
+        const td = document.createElement('td'); td.textContent = v;
+        if (i > 1) td.className = 'n';
+        tr.append(td);
+      });
+      body.append(tr);
+    }
+    $('nocycles').hidden = list.length > 0;
+  } catch (e) { }
+}
+
+function refreshAll() { refresh(); refreshChecks(); refreshCycles(); }
+refreshAll();
+setInterval(refreshAll, 5000);
 </script>
 </body></html>"""
 

@@ -17,6 +17,9 @@ class StubClient:
     def subscribe(self, topic, qos=0):
         self.subscribed.append((topic, qos))
 
+    def is_connected(self):
+        return True
+
     def last(self, topic):
         return next(json.loads(p) for t, p, _ in reversed(self.published) if t == topic)
 
