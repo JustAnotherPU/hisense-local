@@ -94,6 +94,7 @@ class Gateway:
                 await self.capture.stop("washer reconnected")
             elif self.capture.armed():
                 self.drop_link()
+                self.on_link(False)  # a relayed login is a new link too: no edge carries over
                 return await self.capture.relay(self, hello, reader, writer)
         if self.session is None:  # the armed day's one capture was used meanwhile
             return await self._close(writer)

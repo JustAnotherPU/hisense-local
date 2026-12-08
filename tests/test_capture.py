@@ -136,6 +136,12 @@ class CaptureTest(CaptureCase):
         self.assertEqual(self.got[0], ("Steam=1", 4242, self.cloud.keys.sid))
         self.assertTrue(self.active_untouched())
 
+    async def test_a_relayed_login_resets_the_link_state(self):
+        links = []
+        self.gw.on_link = links.append
+        await self.logged_in()
+        self.assertEqual(links, [False])
+
     async def test_safe_303_passes(self):
         c, _ = await self.logged_in()
         ok = fakes.line({"id": 303, "update_flag": 0, "url": "", "md5": "", "err": 0})
