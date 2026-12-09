@@ -136,6 +136,7 @@ PROFILES = {
         "minutes_left": 29,
         "cycle_energy": {"sum": [[64, 0.01]]},
         "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
-        "machine_status": {"at": 92, "map": {"127": "ready", "64": "running", "74": "stopped"}},
+        # 71 = ready with Refresh selected (seen 09/12/2026); calibration never selects Refresh
+        "machine_status": {"at": 92, "map": {"127": "ready", "71": "ready", "64": "running", "74": "stopped"}},
     },
 }

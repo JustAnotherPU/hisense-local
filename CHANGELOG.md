@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.1
+
+- The WF5I1045BWQ washer reports State byte 71 when Refresh is selected and idle. It is now named
+  ready. Before, State showed unknown on Refresh and a dashboard could not offer Start.
+- Calibrated installs get it too: the built-in profile now names State values a calibration never
+  met (it never selects Refresh), and the calibration still wins for every value it did see.
+- A State value with no name is logged once (`State byte N has no name yet (program P)`), so the
+  next unnamed one can be read from the log.
+
 ## 0.3.0 (unreleased)
 
 - Cycle history. Each finished cycle (State going from running to done while the add-on watches)

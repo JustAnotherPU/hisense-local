@@ -123,8 +123,11 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "off")
         self.bridge.on_status([127, 0, 0, 15])
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "ready")
-        self.bridge.on_status([71, 0, 0, 19])
+        with self.assertLogs("bridge", "INFO") as logs:
+            self.bridge.on_status([75, 0, 0, 19])
+            self.bridge.on_status([75, 0, 0, 18])
         self.assertIsNone(self.client.last("hisense_local/state")["machine_status"])  # unnamed value
+        self.assertEqual(sum("State byte 75 has no name yet" in line for line in logs.output), 1)  # logged once
 
     async def test_unrecorded_value_not_sent_to_washer(self):
         await self.deliver(msg("hisense_local/set/temperature", "1"))

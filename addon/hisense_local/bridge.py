@@ -19,7 +19,7 @@ log = logging.getLogger("bridge")
 
 BASE = "hisense_local"
 DEVICE_ID = "hisense_local"
-VERSION = "0.3.0"  # keep equal to addon/config.yaml (tests/test_version.py)
+VERSION = "0.3.1"  # keep equal to addon/config.yaml (tests/test_version.py)
 # property and field names end up in MQTT topics and Home Assistant templates
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -54,6 +54,7 @@ class Bridge:
         self.drum_clean_every, self.clock = drum_clean_every, clock
         self.gate = gate if gate is not None else gatelib.Gate(zone=None)
         self.model, self.last_login, self.last_frame = model, None, None
+        self.unnamed_status = set()  # State byte values already logged as unnamed
         self.prev_status = None  # State of the last readable frame on this link; None after a (re)login
         self.cycle = None  # the cycle seen running: start, settings, last energy and water
         self.available = controls(gateway.session.labels if gateway.session else ())
@@ -309,6 +310,10 @@ class Bridge:
             if field not in out and self.values is not None:
                 out[field] = wire.field_value(self.values, spec)
         if "machine_status" in out and not isinstance(out["machine_status"], str):
+            raw = out["machine_status"]
+            if raw is not None and raw not in self.unnamed_status:  # once per value: the byte to name it from
+                self.unnamed_status.add(raw)
+                log.info("State byte %s has no name yet (program %s)", raw, out.get("Selected_program_ID"))
             out["machine_status"] = None  # a value no cycle has named yet
         if out.get("machine_status") == "running" and out.get("minutes_left") == 0:
             out["machine_status"] = "done"  # the end screen keeps the running value
