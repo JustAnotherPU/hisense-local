@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.2
+
+- An unanswered command no longer shows the washer off right away. The washer sometimes acks
+  about two minutes late while it is on, so State said off for that long. Now State goes to off
+  only when nothing at all (heartbeat, late ack, status) came from the washer for 200 s after the
+  unanswered command. Its module sends a heartbeat every 180 s while the washer is on, and stops
+  when the washer switches itself off.
+
 ## 0.3.1
 
 - The WF5I1045BWQ washer reports State byte 71 when Refresh is selected and idle. It is now named

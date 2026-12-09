@@ -29,7 +29,7 @@ def short(sid):
 class Gateway:
     def __init__(self, session, *, peer_ip="", login_timeout=15.0, ack_timeout=5.0,
                  idle_timeout=540.0, max_half_open=4, capture=None,
-                 on_status=None, on_link=None):
+                 on_status=None, on_link=None, on_heartbeat=None):
         self.session = session
         self.peer_ip = peer_ip
         self.login_timeout = login_timeout
@@ -39,6 +39,7 @@ class Gateway:
         self.capture = capture
         self.on_status = on_status or (lambda values: None)
         self.on_link = on_link or (lambda ready: None)
+        self.on_heartbeat = on_heartbeat or (lambda: None)
         self.link = None  # writer of the logged-in washer connection
         self.ready = False
         self.half_open = 0
@@ -142,6 +143,7 @@ class Gateway:
                         self.on_link(True)
                 elif frame.msg_id == 902:
                     writer.write(wire.HEARTBEAT)
+                    self.on_heartbeat()
                 else:
                     self.washer_frame(frame)
                 await writer.drain()

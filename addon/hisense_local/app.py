@@ -170,7 +170,7 @@ async def run_async(args, opts):
                     cycles=cyclelib.Store(os.path.join(args.data, "cycles.json")),
                     drum_clean_every=max(0, int(opts.get("drum_clean_every") or 0)),
                     gate=Gate(opts.get("quiet_hours") or ""), model=opts.get("model", ""))
-    gw.on_status, gw.on_link = bridge.on_status, bridge.on_link
+    gw.on_status, gw.on_link, gw.on_heartbeat = bridge.on_status, bridge.on_link, bridge.on_heartbeat
     if capture is not None:
         capture.on_got = bridge.capture_got
     if capture is not None and capture.learn:  # passive learning rides the relay

@@ -16,10 +16,14 @@ from . import cycles as cyclelib
 from . import gate as gatelib
 
 log = logging.getLogger("bridge")
+# An unanswered command shows the washer off only after this long with no frame at all: it can
+# ack ~2 min late while on (seen 09/12/2026), and when it really switches off its module stops
+# the heartbeat it sends every 180 s (hb in the login reply).
+ASLEEP_AFTER = 200.0
 
 BASE = "hisense_local"
 DEVICE_ID = "hisense_local"
-VERSION = "0.3.1"  # keep equal to addon/config.yaml (tests/test_version.py)
+VERSION = "0.3.2"  # keep equal to addon/config.yaml (tests/test_version.py)
 # property and field names end up in MQTT topics and Home Assistant templates
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
@@ -49,7 +53,7 @@ class Bridge:
         self.values = None  # last decoded status
         self.acked = {}  # prop -> value, from acknowledged commands
         self.last_result = None
-        self.asleep = False  # a command went unanswered: the washer switched itself off
+        self.no_ack_at = None  # clock of an unanswered command not yet followed by any washer frame
         self.cycles = cycles if cycles is not None else cyclelib.Store()
         self.drum_clean_every, self.clock = drum_clean_every, clock
         self.gate = gate if gate is not None else gatelib.Gate(zone=None)
@@ -186,8 +190,12 @@ class Bridge:
             delay = self.current("DelayStartTime") if label == "Actions=2" else 0  # known only once acked
             result = self.gate.refusal(label, delay if type(delay) is int else 0) or await self.gateway.send(label)
         log.info("command %s -> %s", label, result)
-        if result in ("ok", "no ack"):
-            self.asleep = result == "no ack"
+        if result == "no ack":
+            if self.no_ack_at is None:
+                self.no_ack_at = self.clock()
+            self.loop.call_later(ASLEEP_AFTER + 1, self.publish_state)  # shows off then, unless a frame came
+        elif result == "ok":
+            self.no_ack_at = None
         if result == "ok":
             prop, _, value = label.partition("=")
             self.acked[prop] = int(value) if value.lstrip("-").isdigit() else value
@@ -197,7 +205,7 @@ class Bridge:
         return result
 
     def on_status(self, values):
-        self.values, self.asleep, self.last_frame = values, False, self.clock()
+        self.values, self.no_ack_at, self.last_frame = values, None, self.clock()
         got = self.learner.feed(values) if self.learner else {}
         if got:
             log.info("learned from this cycle: %s", got)
@@ -211,7 +219,18 @@ class Bridge:
             log.error("cycle tracking failed (%s)", type(exc).__name__)
         self.publish_state()
 
+    @property
+    def asleep(self):
+        """A command went unanswered and nothing came from the washer for ASLEEP_AFTER seconds."""
+        return self.no_ack_at is not None and self.clock() - self.no_ack_at >= ASLEEP_AFTER
+
+    def on_heartbeat(self):
+        if self.no_ack_at is not None:  # the washer is on: a late ack is still coming
+            self.no_ack_at = None
+            self.publish_state()
+
     def on_link(self, ready):
+        self.no_ack_at = None
         if not ready:
             self.acked.clear()  # ack-based state is unknown after a reconnect
             # the first frame of a new login is never an edge, and a start seen before it may be stale

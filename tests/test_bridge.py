@@ -118,8 +118,13 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "running")
         self.bridge.on_status([64, 0, 0, 0])
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "done")
+        now = [1000.0]
+        self.bridge.clock = lambda: now[0]
         self.gw.result = "no ack"
         await self.deliver(msg("hisense_local/set/DownLight", "0"))
+        self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "done")  # late acks happen
+        now[0] += bridgelib.ASLEEP_AFTER
+        self.bridge.publish_state()
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "off")
         self.bridge.on_status([127, 0, 0, 15])
         self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "ready")
@@ -128,6 +133,24 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
             self.bridge.on_status([75, 0, 0, 18])
         self.assertIsNone(self.client.last("hisense_local/state")["machine_status"])  # unnamed value
         self.assertEqual(sum("State byte 75 has no name yet" in line for line in logs.output), 1)  # logged once
+
+    async def test_heartbeat_after_no_ack_keeps_washer_on(self):
+        self.bridge.offsets = {"machine_status": {"at": 0, "map": {"127": "ready"}}}
+        now = [1000.0]
+        self.bridge.clock = lambda: now[0]
+        self.bridge.on_status([127])
+        self.gw.result = "no ack"
+        await self.deliver(msg("hisense_local/set/DownLight", "1"))
+        self.bridge.on_heartbeat()
+        now[0] += bridgelib.ASLEEP_AFTER + 60
+        self.bridge.publish_state()
+        self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "ready")
+        await self.deliver(msg("hisense_local/set/DownLight", "1"))  # silence this time: off
+        now[0] += bridgelib.ASLEEP_AFTER
+        self.bridge.publish_state()
+        self.assertEqual(self.client.last("hisense_local/state")["machine_status"], "off")
+        self.bridge.on_link(False)  # a new login starts clean
+        self.assertFalse(self.bridge.asleep)
 
     async def test_unrecorded_value_not_sent_to_washer(self):
         await self.deliver(msg("hisense_local/set/temperature", "1"))

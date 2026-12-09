@@ -26,9 +26,10 @@ class GatewayCase(unittest.IsolatedAsyncioTestCase):
 
     async def asyncSetUp(self):
         self.fake = fakes.FakeSession()
-        self.statuses, self.links = [], []
+        self.statuses, self.links, self.beats = [], [], []
         args = dict(login_timeout=1.0, ack_timeout=0.5, idle_timeout=5.0,
-                    on_status=self.statuses.append, on_link=self.links.append)
+                    on_status=self.statuses.append, on_link=self.links.append,
+                    on_heartbeat=lambda: self.beats.append(1))
         args.update(self.gateway_args)
         self.gw = gatewaylib.Gateway(self.fake.session(), **args)
         self.server = await self.gw.serve(0, None, host="127.0.0.1")
@@ -85,6 +86,7 @@ class LoginTest(GatewayCase):
         await c.send(fakes.line({"id": 303, "token": self.fake.token, "err": 0}))
         await c.send(wire.HEARTBEAT)
         self.assertEqual(await c.read(), wire.HEARTBEAT)
+        self.assertEqual(self.beats, [1])
 
     async def test_status_published(self):
         c = await self.ready_washer()
