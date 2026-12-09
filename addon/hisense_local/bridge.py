@@ -23,7 +23,7 @@ ASLEEP_AFTER = 200.0
 
 BASE = "hisense_local"
 DEVICE_ID = "hisense_local"
-VERSION = "0.3.2"  # keep equal to addon/config.yaml (tests/test_version.py)
+VERSION = "0.3.3"  # keep equal to addon/config.yaml (tests/test_version.py)
 # property and field names end up in MQTT topics and Home Assistant templates
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.3
+
+- With the Mosquitto add-on, the MQTT options can stay empty: when no login is set and the broker
+  is the default `core-mosquitto`, the add-on asks Home Assistant for the broker's login, like other
+  add-ons do. A login you set, or another broker, is used as before and never gets this login.
+- README: the install button pointed at the repository's old name. The requirements now say what
+  runs in Home Assistant (everything but one router rule), and the capture guide shows how to
+  label each change from Home Assistant's Developer tools, without a computer.
+
 ## 0.3.2
 
 - An unanswered command no longer shows the washer off right away. The washer sometimes acks

@@ -4,6 +4,12 @@ Back to the [README](../README.md). "Offline" means the unit tests (`python3 -m 
 status frames built byte for byte in the WF5I1045BWQ layout and passed through the real frame
 decoder. "Live" means on the test washer.
 
+## 0.3.3
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| MQTT login from Home Assistant when none is set | `tests/test_app.py`: default broker with no login asks Home Assistant, a set login is kept, another broker never gets it, no answer stays without a login, no token sends no request | Not tested: the test install uses its own broker, so the Mosquitto add-on path never runs there. The add-on started and connected with its own login |
+
 ## 0.3.2
 
 | Feature | Offline | Live |

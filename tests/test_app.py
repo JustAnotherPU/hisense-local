@@ -87,3 +87,56 @@ class OpenLearnerTest(unittest.TestCase):
             with open(os.path.join(tmp, "calibration.json"), "w") as fh:
                 fh.write("{broken")
             self.assertIsNone(app.open_learner(path, tmp, {}))
+
+
+class MqttLoginTest(unittest.TestCase):
+    SVC = {"host": "core-mosquitto", "port": 1883, "ssl": False, "username": "addons", "password": "pw"}
+
+    class FakeClient:  # paho is not needed to check which login is chosen
+        def __init__(self, **kw):
+            self._username = None
+
+        def username_pw_set(self, user, password=None):
+            self._username = user.encode()
+
+        def tls_set(self):
+            pass
+
+        def will_set(self, *a, **kw):
+            pass
+
+    def client(self, opts, svc):
+        client_mod = types.SimpleNamespace(Client=self.FakeClient)
+        pkg = types.SimpleNamespace(client=client_mod)
+        mods = {"paho": types.SimpleNamespace(mqtt=pkg), "paho.mqtt": pkg, "paho.mqtt.client": client_mod}
+        with mock.patch.dict("sys.modules", mods), \
+                mock.patch.object(app, "supervisor_mqtt", return_value=svc) as asked:
+            client, host, port = app.mqtt_client(opts)
+        return client, host, port, asked.called
+
+    def test_default_broker_without_login_uses_supervisor(self):
+        client, host, port, asked = self.client({"mqtt_url": "mqtt://core-mosquitto:1883"}, self.SVC)
+        self.assertTrue(asked)
+        self.assertEqual((host, port), ("core-mosquitto", 1883))
+        self.assertEqual(client._username, b"addons")
+
+    def test_own_login_is_kept(self):
+        client, _, _, asked = self.client({"mqtt_url": "mqtt://core-mosquitto:1883", "mqtt_user": "me", "mqtt_password": "x"}, self.SVC)
+        self.assertFalse(asked)
+        self.assertEqual(client._username, b"me")
+
+    def test_other_broker_never_gets_supervisor_login(self):
+        client, host, _, asked = self.client({"mqtt_url": "mqtt://192.168.1.9:1883"}, self.SVC)
+        self.assertFalse(asked)
+        self.assertEqual(host, "192.168.1.9")
+        self.assertIsNone(client._username)
+
+    def test_no_supervisor_answer_stays_anonymous(self):
+        client, host, _, asked = self.client({}, None)
+        self.assertTrue(asked)
+        self.assertEqual(host, "core-mosquitto")
+        self.assertIsNone(client._username)
+
+    def test_no_token_means_no_request(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertIsNone(app.supervisor_mqtt())

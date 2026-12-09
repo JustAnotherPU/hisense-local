@@ -19,8 +19,8 @@ login replies and every command frame the cloud sends, then keeps serving that r
   no washer id to check, so a first capture refuses to start without `peer_ip`. If you already have a session, only a login with the same
   washer id is relayed.
 - Everything ready before you arm it. Once the washer has logged in to the real cloud, the session
-  you had before is gone (see the warnings below). Have the driver script, its packages, your cloud
-  account and the MQTT login ready first, so the capture runs in one go.
+  you had before is gone (see the warnings below). Have your cloud account ready, and the driver
+  script with its packages and the MQTT login if you use it, so the capture runs in one go.
 - The washer on, panel on, drum empty, door closed.
 - `calibrate` off. Capture only runs in normal mode.
 
@@ -133,10 +133,20 @@ Add `--with-cycle` to also record start, pause, resume and stop on the quick pro
 really turns, so it must be empty. Without these frames Home Assistant gets no start, pause,
 resume or stop buttons.
 
-### With the vendor app
+### With the vendor app and Home Assistant (no computer needed)
 
 You can make each change in the vendor app instead. Before each change, publish its label to
-`hisense_local/capture/next`, not retained (retained messages are ignored):
+`hisense_local/capture/next`, not retained (retained messages are ignored). In Home Assistant,
+open Developer tools > Actions, switch to YAML mode and run:
+
+```yaml
+action: mqtt.publish
+data:
+  topic: hisense_local/capture/next
+  payload: temperature=4
+```
+
+From a computer, `mosquitto_pub` does the same:
 
 ```sh
 mosquitto_pub -h 192.168.1.20 -u USER -P PASSWORD -t hisense_local/capture/next -m 'temperature=4'

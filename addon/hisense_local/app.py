@@ -115,10 +115,32 @@ async def stop_event():
     return event
 
 
+def supervisor_mqtt():
+    """The Mosquitto add-on's login from the Supervisor, or None (no Supervisor, no broker add-on)."""
+    import urllib.request
+
+    token = os.environ.get("SUPERVISOR_TOKEN")
+    if not token:
+        return None
+    req = urllib.request.Request("http://supervisor/services/mqtt", headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.load(r).get("data") or None
+    except (OSError, ValueError) as e:
+        log.warning("no MQTT login from the Supervisor (%s): set mqtt_user and mqtt_password", e)
+        return None
+
+
 def mqtt_client(opts):
     import paho.mqtt.client as mqtt
 
     url = urlparse(opts.get("mqtt_url") or "mqtt://core-mosquitto:1883")
+    if not opts.get("mqtt_user") and url.hostname == "core-mosquitto":
+        svc = supervisor_mqtt()  # the default broker with no login set: ask the Supervisor, like other add-ons
+        if svc and svc.get("username"):
+            opts = {**opts, "mqtt_user": svc["username"], "mqtt_password": svc.get("password", "")}
+            url = urlparse(f"{'mqtts' if svc.get('ssl') else 'mqtt'}://{svc.get('host') or url.hostname}:{svc.get('port') or 1883}")
+            log.info("MQTT login from the Mosquitto add-on")
     extra = {"callback_api_version": mqtt.CallbackAPIVersion.VERSION2} if hasattr(mqtt, "CallbackAPIVersion") else {}
     client = mqtt.Client(client_id="hisense_local", clean_session=True, **extra)
     if opts.get("mqtt_user"):

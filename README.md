@@ -57,14 +57,21 @@ These pictures come from the author's Home Assistant dashboard. It is a custom c
 
 ## Requirements
 
-- Home Assistant OS or Supervised, with an MQTT broker (the Mosquitto add-on works).
-- A router that can redirect the washer's outgoing TLS connection to the add-on and block the
-  washer from the internet. See [step 1 of the capture guide](docs/capture-guide.md#1-redirect-the-washers-tls-connection-to-the-add-on).
-- A session recorded from the vendor cloud: see [Sessions](docs/GUIDE.md#sessions).
+Everything runs inside Home Assistant: this add-on and an MQTT broker. No other server, VM or
+container is needed.
+
+- Home Assistant OS or Supervised.
+- An MQTT broker. With the Mosquitto add-on, leave the MQTT options as they are: the add-on gets
+  its login from Home Assistant.
+- One rule on your router, set once: it sends the washer's outgoing TLS connection to the add-on
+  and blocks the washer from the internet. Home Assistant cannot do this part. See
+  [step 1 of the capture guide](docs/capture-guide.md#1-redirect-the-washers-tls-connection-to-the-add-on).
+- For the one-time capture: your vendor account and the vendor phone app. A computer with Python
+  makes the capture faster but is optional ([capture guide](docs/capture-guide.md#3-set-each-setting-once)).
 
 ## Install
 
-[![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJustAnotherPU%2Fhisense-local)
+[![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJustAnotherPU%2Fhisense-local-ha)
 
 1. Click the button above, or in Home Assistant open Settings > Add-ons > Add-on store, open the
    menu, choose Repositories and add `https://github.com/JustAnotherPU/hisense-local-ha`.
@@ -79,11 +86,12 @@ This model has been tested, and the add-on ships its status readings, so you can
 calibration and the learning wash. You need Home Assistant with an MQTT broker, a router that can
 redirect one connection, and your vendor account for a single capture.
 
-1. Install the add-on (see [Install](#install)). Set `model` to `WF5I1045BWQ` and fill in the MQTT
-   options.
+1. Install the add-on (see [Install](#install)). Set `model` to `WF5I1045BWQ`. With the Mosquitto
+   add-on, leave the MQTT options empty; with another broker, fill them in.
 2. On the router, send the washer's TLS connection to the add-on and set `peer_ip`
    ([capture guide, step 1](docs/capture-guide.md#1-redirect-the-washers-tls-connection-to-the-add-on)).
-3. Record a session once with the driver script and `--with-cycle`, drum empty
+3. Record a session once, drum empty: with the driver script and `--with-cycle`, or with the
+   vendor app and Home Assistant alone
    ([capture guide, steps 2 to 4](docs/capture-guide.md#2-arm-the-capture)).
 4. Block the washer from the internet and keep the redirect.
 5. Restart the add-on. Program, time left and state show up as soon as the washer connects.
@@ -99,7 +107,7 @@ On another model, run a [calibration](docs/GUIDE.md#calibration) first; [learn m
 | Option | Default | Meaning |
 |---|---|---|
 | `mqtt_url` | `mqtt://core-mosquitto:1883` | Broker URL; `mqtts://` for TLS |
-| `mqtt_user`, `mqtt_password` | empty | Broker login |
+| `mqtt_user`, `mqtt_password` | empty | Broker login. Leave empty with the Mosquitto add-on: the add-on asks Home Assistant for it |
 | `peer_ip` | empty | Accept the washer link only from this address (the router's, when it masquerades) |
 | `model` | `other` | `WF5I1045BWQ` uses the built-in status readings when no calibration has run |
 | `discovery` | `device` | `device` (Home Assistant 2024.11+) or `per_entity` |
