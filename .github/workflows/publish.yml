@@ -54,4 +54,4 @@ jobs:
             io.hass.version=${{ steps.info.outputs.version }}
             io.hass.type=addon
             io.hass.arch=${{ matrix.arch }}
-            org.opencontainers.image.source=https://github.com/JustAnotherPU/hisense-local
+            org.opencontainers.image.source=https://github.com/JustAnotherPU/hisense-local-ha

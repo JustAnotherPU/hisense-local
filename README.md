@@ -67,7 +67,7 @@ These pictures come from the author's Home Assistant dashboard. It is a custom c
 [![Add the repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FJustAnotherPU%2Fhisense-local)
 
 1. Click the button above, or in Home Assistant open Settings > Add-ons > Add-on store, open the
-   menu, choose Repositories and add `https://github.com/JustAnotherPU/hisense-local`.
+   menu, choose Repositories and add `https://github.com/JustAnotherPU/hisense-local-ha`.
 2. Install "Hisense Local". The image is prebuilt for amd64 and aarch64, so this takes seconds.
 3. Set the options, put a session in place ([Sessions](docs/GUIDE.md#sessions)), then start it.
 
