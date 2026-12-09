@@ -4,6 +4,19 @@ Back to the [README](../README.md). "Offline" means the unit tests (`python3 -m 
 status frames built byte for byte in the WF5I1045BWQ layout and passed through the real frame
 decoder. "Live" means on the test washer.
 
+## 0.3.2
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| Off only after 200 s of silence following an unanswered command | `tests/test_bridge.py`: a heartbeat after the unanswered command keeps the washer on, silence turns it off, a new login clears it; `tests/test_gateway.py`: a heartbeat reaches the bridge | After the update the washer logged in and settings changes were acked. A late ack was not reproduced on purpose. The 180 s heartbeat period comes from the login reply, it was not timed |
+
+## 0.3.1
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| State byte 71 (Refresh selected) reads ready | `tests/test_app.py`: a calibrated State byte gets the profile's extra names, the calibration wins on its own values, a State byte at another offset is left alone | With Refresh selected the washer sent 71 (from the new log line); after the update State read ready |
+| Unnamed State value logged once | `tests/test_bridge.py` | Logged `State byte 71 has no name yet (program Refresh)` |
+
 ## 0.3.0
 
 Everything new in 0.3.0 is offline only. The live check is pending on the next real wash.
