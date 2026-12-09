@@ -136,7 +136,8 @@ PROFILES = {
         "minutes_left": 29,
         "cycle_energy": {"sum": [[64, 0.01]]},
         "cycle_water": {"sum": [[65, 1], [66, 0.01]]},
-        # 71 = ready with Refresh selected (seen 09/12/2026); calibration never selects Refresh
-        "machine_status": {"at": 92, "map": {"127": "ready", "71": "ready", "64": "running", "74": "stopped"}},
+        # the ready value depends on the program selected. All 18 programs selected in turn on 09/12/2026:
+        # 71 Refresh, 111 Rinse + spin, 119 Baby care, 127 the other 15. Calibration only selects a few.
+        "machine_status": {"at": 92, "map": {"127": "ready", "71": "ready", "111": "ready", "119": "ready", "64": "running", "74": "stopped"}},
     },
 }

@@ -134,6 +134,15 @@ class BridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.client.last("hisense_local/state")["machine_status"])  # unnamed value
         self.assertEqual(sum("State byte 75 has no name yet" in line for line in logs.output), 1)  # logged once
 
+    async def test_unnamed_state_logged_once_per_program(self):
+        self.bridge.offsets = {"machine_status": {"at": 0, "map": {"127": "ready"}}, "Selected_program_ID": 1}
+        with self.assertLogs("bridge", "INFO") as logs:
+            self.bridge.on_status([111, 20])
+            self.bridge.on_status([111, 20])
+            self.bridge.on_status([111, 9])
+        named = [line for line in logs.output if "State byte 111 has no name yet" in line]
+        self.assertEqual(len(named), 2, named)  # the same value under another program is logged again
+
     async def test_heartbeat_after_no_ack_keeps_washer_on(self):
         self.bridge.offsets = {"machine_status": {"at": 0, "map": {"127": "ready"}}}
         now = [1000.0]

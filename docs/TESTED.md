@@ -4,6 +4,13 @@ Back to the [README](../README.md). "Offline" means the unit tests (`python3 -m 
 status frames built byte for byte in the WF5I1045BWQ layout and passed through the real frame
 decoder. "Live" means on the test washer.
 
+## 0.3.4
+
+| Feature | Offline | Live |
+| --- | --- | --- |
+| Every program's ready value is named | `tests/test_app.py`: the WF5I1045BWQ profile names 71, 111, 119 and 127 ready | All 18 programs selected in turn from Home Assistant, nothing started: State read ready for 17 with 0.3.4's first build, the 18th (Baby care) logged 119, now named |
+| Unnamed State value logged once per program | `tests/test_bridge.py` | Logged `State byte 119 has no name yet (program Baby care)` |
+
 ## 0.3.3
 
 | Feature | Offline | Live |

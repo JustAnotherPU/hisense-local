@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.4
+
+- The washer reports a different ready value depending on the program selected, so State showed
+  unknown with Rinse + spin (111) or Baby care (119) selected. All 18 programs were selected in
+  turn on the test washer: 71 (Refresh), 111, 119 and 127 (the other 15) are now all ready.
+- An unnamed State value is logged once per program instead of once overall, so each program's
+  value can be read from the log.
+
 ## 0.3.3
 
 - With the Mosquitto add-on, the MQTT options can stay empty: when no login is set and the broker

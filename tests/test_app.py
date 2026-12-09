@@ -140,3 +140,12 @@ class MqttLoginTest(unittest.TestCase):
     def test_no_token_means_no_request(self):
         with mock.patch.dict(os.environ, {}, clear=True):
             self.assertIsNone(app.supervisor_mqtt())
+
+
+class ReadyValuesTest(unittest.TestCase):
+    def test_every_program_ready_value_is_named(self):
+        from hisense_local import catalog
+        m = catalog.PROFILES["WF5I1045BWQ"]["machine_status"]["map"]
+        for raw in ("127", "71", "111", "119"):  # each program's ready value, read on the test washer
+            self.assertEqual(m[raw], "ready", raw)
+        self.assertEqual((m["64"], m["74"]), ("running", "stopped"))
